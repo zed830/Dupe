@@ -1,0 +1,100 @@
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local LocalPlayer = Players.LocalPlayer
+local PlayerGui = LocalPlayer:WaitForChild("PlayerGui")
+
+-- 1. Create Premium UI
+local ScreenGui = Instance.new("ScreenGui", PlayerGui)
+ScreenGui.Name = "PremiumInterface"
+ScreenGui.ResetOnSpawn = false
+
+local MainFrame = Instance.new("Frame", ScreenGui)
+MainFrame.Size = UDim2.new(0, 240, 0, 200)
+MainFrame.Position = UDim2.new(0.5, -120, 0.5, -100)
+MainFrame.BackgroundColor3 = Color3.fromRGB(12, 12, 12)
+MainFrame.BorderSizePixel = 0
+MainFrame.Active = true
+MainFrame.Draggable = true
+Instance.new("UICorner", MainFrame).CornerRadius = UDim.new(0, 14)
+
+-- Premium Rainbow Animated Border
+local UIStroke = Instance.new("UIStroke", MainFrame)
+UIStroke.Thickness = 3
+RunService.RenderStepped:Connect(function()
+    UIStroke.Color = Color3.fromHSV(tick() % 5 / 5, 0.8, 1)
+end)
+
+-- Header
+local Header = Instance.new("TextLabel", MainFrame)
+Header.Size = UDim2.new(1, 0, 0, 40)
+Header.BackgroundTransparency = 1
+Header.Text = "Janhub Premium"
+Header.TextColor3 = Color3.new(1, 1, 1)
+Header.Font = Enum.Font.GothamBlack
+Header.TextSize = 18
+Header.TextStrokeTransparency = 0
+
+-- Buttons Stylizer
+local function CreateButton(name, pos)
+    local btn = Instance.new("TextButton", MainFrame)
+    btn.Size = UDim2.new(0.8, 0, 0, 40)
+    btn.Position = pos
+    btn.BackgroundColor3 = Color3.fromRGB(25, 25, 25)
+    btn.Text = name
+    btn.TextColor3 = Color3.new(1, 1, 1)
+    btn.Font = Enum.Font.GothamBold
+    Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 8)
+    return btn
+end
+
+local PromptBtn = CreateButton("Enable Instant Prompt", UDim2.new(0.1, 0, 0.3, 0))
+local ResetBtn = CreateButton("Reset Character", UDim2.new(0.1, 0, 0.6, 0))
+
+-- Logic Variables
+local enabled = false
+local connection = nil
+local originalSettings = {} -- Store original hold durations
+
+local function setInstant(p)
+    if not originalSettings[p] then originalSettings[p] = p.HoldDuration end
+    p.HoldDuration = 0
+    p.RequiresLineOfSight = false
+end
+
+local function resetPrompt(p)
+    if originalSettings[p] then
+        p.HoldDuration = originalSettings[p]
+        p.RequiresLineOfSight = true
+        originalSettings[p] = nil
+    end
+end
+
+-- Prompt Toggle Logic
+PromptBtn.MouseButton1Click:Connect(function()
+    enabled = not enabled
+    PromptBtn.Text = enabled and "Disable Instant Prompt" or "Enable Instant Prompt"
+    
+    if enabled then
+        for _, v in ipairs(game:GetDescendants()) do
+            if v:IsA("ProximityPrompt") then setInstant(v) end
+        end
+        connection = game.DescendantAdded:Connect(function(v)
+            if v:IsA("ProximityPrompt") then setInstant(v) end
+        end)
+    else
+        if connection then 
+            connection:Disconnect() 
+            connection = nil 
+        end
+        for _, v in ipairs(game:GetDescendants()) do
+            if v:IsA("ProximityPrompt") then resetPrompt(v) end
+        end
+    end
+end)
+
+ResetBtn.MouseButton1Click:Connect(function()
+    local char = LocalPlayer.Character
+    if char and char:FindFirstChild("Humanoid") then
+        char.Humanoid.Health = 0
+    end
+end)
